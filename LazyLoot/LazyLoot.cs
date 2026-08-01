@@ -32,6 +32,7 @@ public class LazyLoot : IDalamudPlugin, IDisposable
 
     internal static Configuration Config;
     private static ConfigUi _configUi;
+    private static LootButtonsUi _lootButtonsUi;
     private static IDtrBarEntry _dtrEntry;
 
     static DateTime _nextRollTime = DateTime.Now;
@@ -48,6 +49,7 @@ public class LazyLoot : IDalamudPlugin, IDisposable
 
         Config = Svc.PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
         _configUi = new ConfigUi();
+        _lootButtonsUi = new LootButtonsUi();
         _dtrEntry = Svc.DtrBar.Get("LazyLoot");
         _dtrEntry.OnClick = OnDtrClick;
 
@@ -192,6 +194,8 @@ public class LazyLoot : IDalamudPlugin, IDisposable
         Svc.Commands.RemoveHandler("/lazy");
         Svc.Commands.RemoveHandler("/fulf");
 
+        _lootButtonsUi.Dispose();
+
         ECommonsMain.Dispose();
         PunishLibMain.Dispose();
         Svc.Log.Information(">>Stop LazyLoot<<");
@@ -221,6 +225,12 @@ public class LazyLoot : IDalamudPlugin, IDisposable
         {
             _rollOption = RollArray[res.Value % 3];
         }
+    }
+
+    /// <summary>Queues a roll on the current loot, same as /lazy need | greed | pass.</summary>
+    internal static void SetRollOption(RollResult result)
+    {
+        _rollOption = result;
     }
 
     private static int? GetResult(string str)

@@ -24,6 +24,7 @@ namespace LazyLoot
     {
         public bool FulfEnabled = false;
         public bool ShowDtrEntry = true;
+        public bool ShowLootButtons = true;
 
         // Output
         public bool EnableChatLogMessage = true;

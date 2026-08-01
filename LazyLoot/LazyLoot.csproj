@@ -3,7 +3,7 @@
 
 	<PropertyGroup>
 		<Authors>53m1k0l0n/Gidedin</Authors>
-		<Version>5.3.3.2</Version>
+		<Version>5.3.3.3</Version>
 		<Description>LazyLoot plugin.</Description>
 	</PropertyGroup>
 
@@ -53,6 +53,10 @@
 		<ProjectReference Include="..\PunishLib\PunishLib\PunishLib.csproj" />
 		<Reference Include="FFXIVClientStructs">
 			<HintPath>$(DalamudLibPath)FFXIVClientStructs.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="InteropGenerator.Runtime">
+			<HintPath>$(DalamudLibPath)InteropGenerator.Runtime.dll</HintPath>
 			<Private>false</Private>
 		</Reference>
 		<Reference Include="Newtonsoft.Json">
