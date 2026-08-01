@@ -1,5 +1,11 @@
 # Changelog
 
+## [5.3.3.3] (2026-08-01)
+
+### Added
+
+- Need All / Greed All / Pass All buttons attached to the bottom of the game's loot window. They behave exactly like `/lazy need`, `/lazy greed` and `/lazy pass`, including the roll delays and restrictions. Can be turned off in the Features tab.
+
 ## [5.0.9.4] (2023-03-02)
 
 ### Added

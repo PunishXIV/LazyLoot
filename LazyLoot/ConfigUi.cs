@@ -78,6 +78,8 @@ public class ConfigUi : Window, IDisposable
                 ImGui.Separator();
                 DrawDtrToggle();
                 ImGui.Separator();
+                DrawLootButtonsToggle();
+                ImGui.Separator();
                 DrawFulf();
                 ImGui.Separator();
                 DrawDiagnostics();
@@ -931,6 +933,21 @@ public class ConfigUi : Window, IDisposable
             LazyLoot.Config.ShowDtrEntry ? "DTR Enabled" : "DTR Disabled"
         );
         ImGui.TextWrapped("Show/hide LazyLoot in the Dalamud Server Info Bar (DTR).");
+    }
+
+    private static void DrawLootButtonsToggle()
+    {
+        ImGui.Spacing();
+        ImGui.Text("Loot Window Buttons");
+        ImGui.Checkbox("###LazyLootLootButtonsEnabled", ref LazyLoot.Config.ShowLootButtons);
+        ImGui.SameLine();
+        ImGui.TextColored(
+            LazyLoot.Config.ShowLootButtons ? ImGuiColors.HealerGreen : ImGuiColors.DalamudRed,
+            LazyLoot.Config.ShowLootButtons ? "Buttons Enabled" : "Buttons Disabled"
+        );
+        ImGui.TextWrapped(
+            "Show Need All / Greed All / Pass All buttons attached to the bottom of the game's loot window. " +
+            "They behave exactly like /lazy need, /lazy greed and /lazy pass, including the roll delays and your restrictions.");
     }
 
     private void DrawFulf()
