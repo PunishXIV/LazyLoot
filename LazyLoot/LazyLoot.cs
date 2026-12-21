@@ -465,7 +465,9 @@ public class LazyLoot : IDalamudPlugin, IDisposable
                                 .Append($"[LazyLoot Item Test] :: ID {match.RowId} :: ")
                                 .PushColorType((ushort)(0x223 + match.Rarity * 2))
                                 .PushEdgeColorType((ushort)(0x224 + match.Rarity * 2))
-                                    .PushItemLink(ItemUtil.GetBaseId(match.RowId).ItemId, ItemKind.Hq)
+                                    .PushLinkItem(match.RowId)
+                                    .Append(match.Name)
+                                    .PopLink()
                                 .PopEdgeColorType()
                                 .PopColorType().ToReadOnlySeString();
 
@@ -518,7 +520,9 @@ public class LazyLoot : IDalamudPlugin, IDisposable
             .Append($"[LazyLoot Item Test] :: ID {itemId} :: ")
             .PushColorType((ushort)(0x223 + item.Rarity * 2))
             .PushEdgeColorType((ushort)(0x224 + item.Rarity * 2))
-                .PushItemLink(ItemUtil.GetBaseId(item.RowId).ItemId, ItemKind.Hq)
+                .PushLinkItem(item.RowId)
+                .Append(item.Name)
+                .PopLink()
             .PopEdgeColorType()
             .PopColorType()
             .Append(" :: ")
