@@ -50,6 +50,7 @@
 		<PackageReference Include="DalamudPackager" Version="14.0.2" />
 		<PackageReference Include="ECommons" Version="3.2.0" />
 		<PackageReference Include="HtmlAgilityPack" Version="1.11.46" />
+		<PackageReference Include="Microsoft.Extensions.ObjectPool" Version="11.0.1" />
 		<ProjectReference Include="..\PunishLib\PunishLib\PunishLib.csproj" />
 		<Reference Include="FFXIVClientStructs">
 			<HintPath>$(DalamudLibPath)FFXIVClientStructs.dll</HintPath>
