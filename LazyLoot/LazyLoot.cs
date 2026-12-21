@@ -2,20 +2,21 @@
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.Command;
 using Dalamud.Game.Gui.Dtr;
-using Dalamud.Game.Text;
 using Dalamud.Game.Text.SeStringHandling;
-using Dalamud.Game.Text.SeStringHandling.Payloads;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
+using Dalamud.Utility;
 using ECommons;
 using ECommons.DalamudServices;
 using ECommons.Logging;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using Lumina.Excel.Sheets;
+using Lumina.Text.ReadOnly;
 using PunishLib;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace LazyLoot;
 
@@ -55,7 +56,7 @@ public class LazyLoot : IDalamudPlugin, IDisposable
 
         Svc.PluginInterface.UiBuilder.OpenMainUi += OnOpenConfigUi;
         Svc.PluginInterface.UiBuilder.OpenConfigUi += OnOpenConfigUi;
-        Svc.Chat.ChatMessage += NoticeLoot;
+        Svc.Chat.LogMessage += NoticeLoot;
         Svc.ClientState.TerritoryChanged += OnTerritoryChanged;
         SyncWeeklyLockoutDutyState(Svc.ClientState.TerritoryType);
 
@@ -186,7 +187,7 @@ public class LazyLoot : IDalamudPlugin, IDisposable
 
         Svc.PluginInterface.UiBuilder.OpenMainUi -= OnOpenConfigUi;
         Svc.PluginInterface.UiBuilder.OpenConfigUi -= OnOpenConfigUi;
-        Svc.Chat.CheckMessageHandled -= NoticeLoot;
+        Svc.Chat.LogMessage -= NoticeLoot;
         Svc.ClientState.TerritoryChanged -= OnTerritoryChanged;
 
         Svc.Commands.RemoveHandler("/lazyloot");
@@ -273,9 +274,10 @@ public class LazyLoot : IDalamudPlugin, IDisposable
 
         if (isWeeklyLockedDutyActive) dtrText += " (Disabled | WLD)";
 
-        _dtrEntry.Text = new SeString(
-            new IconPayload(BitmapFontIcon.Dice),
-            new TextPayload(dtrText));
+        using var rssb = new RentedSeStringBuilder();
+
+        // TODO: Remove ToDalamudString with API 16
+        _dtrEntry.Text = rssb.AppendIcon((uint)BitmapFontIcon.Dice).Append(dtrText).ToReadOnlySeString().ToDalamudString();
 
         _dtrEntry.Shown = Config.ShowDtrEntry;
 
@@ -312,22 +314,23 @@ public class LazyLoot : IDalamudPlugin, IDisposable
 
     private static void ShowResult(int need, int greed, int pass)
     {
-        SeString seString = new(new List<Payload>()
-        {
-            new TextPayload("Need "),
-            new UIForegroundPayload(575),
-            new TextPayload(need.ToString()),
-            new UIForegroundPayload(0),
-            new TextPayload(" item" + (need == 1 ? "" : "s") + ", greed "),
-            new UIForegroundPayload(575),
-            new TextPayload(greed.ToString()),
-            new UIForegroundPayload(0),
-            new TextPayload(" item" + (greed == 1 ? "" : "s") + ", pass "),
-            new UIForegroundPayload(575),
-            new TextPayload(pass.ToString()),
-            new UIForegroundPayload(0),
-            new TextPayload(" item" + (pass == 1 ? "" : "s") + ".")
-        });
+        using RentedSeStringBuilder rssb = new RentedSeStringBuilder();
+
+        // TODO: Remove ToDalamudString with API16
+        var seString = rssb
+            .Append("Need ")
+            .PushColorType(575)
+                .Append(need)
+            .PopColorType()
+            .Append($" item{(need == 1 ? "" : "s")}, greed ")
+            .PushColorType(575)
+                .Append(greed)
+            .PopColorType()
+            .Append($" item{(greed == 1 ? "" : "s")}, pass ")
+            .PushColorType(575)
+                .Append(pass)
+            .PopColorType()
+            .Append($" item{(pass == 1 ? "" : "s")}.").ToReadOnlySeString().ToDalamudString();
 
         if (Config.EnableChatLogMessage)
         {
@@ -350,20 +353,20 @@ public class LazyLoot : IDalamudPlugin, IDisposable
         }
     }
 
-    private void NoticeLoot(IHandleableChatMessage handler)
+    private void NoticeLoot(ILogMessage handler)
     {
-        if (!Config.FulfEnabled || handler.LogKind != XivChatType.SystemMessage) return;
+        if (!Config.FulfEnabled) return;
         // do a few checks to see if the message is the weekly lockout message the game sends
-        if (CheckAndUpdateWeeklyLockoutDutyFlag(handler.Message)) return;
+        if (CheckAndUpdateWeeklyLockoutDutyFlag(handler)) return;
         // if not Cast your lot, then just ignore
-        if (handler.Message.TextValue != Svc.Data.GetExcelSheet<LogMessage>().First(x => x.RowId == CastYourLotMessage).Text) return;
+        if (handler.LogMessageId != CastYourLotMessage) return;
         _nextRollTime = DateTime.Now.AddMilliseconds(new Random()
             .Next((int)(Config.FulfMinRollDelayInSeconds * 1000),
                 (int)(Config.FulfMaxRollDelayInSeconds * 1000)));
         _rollOption = RollArray[Config.FulfRoll];
     }
 
-    private static bool CheckAndUpdateWeeklyLockoutDutyFlag(SeString message)
+    private static bool CheckAndUpdateWeeklyLockoutDutyFlag(ILogMessage message)
     {
         if (!Config.RestrictionWeeklyLockoutItems || Config.WeeklyLockoutDutyActive)
             return false;
@@ -374,11 +377,7 @@ public class LazyLoot : IDalamudPlugin, IDisposable
             return false;
         }
 
-        var weeklyLockoutMessage = Svc.Data.GetExcelSheet<LogMessage>().GetRowOrDefault(WeeklyLockoutMessage);
-        if (weeklyLockoutMessage == null)
-            return false;
-
-        if (message.TextValue != weeklyLockoutMessage.Value.Text) return false;
+        if (message.LogMessageId != WeeklyLockoutMessage) return false;
 
         Config.WeeklyLockoutDutyActive = true;
         Config.WeeklyLockoutDutyTerritoryId = (ushort)Svc.ClientState.TerritoryType; //Casting this as to not fuck with configs
@@ -456,26 +455,21 @@ public class LazyLoot : IDalamudPlugin, IDisposable
                     return;
                 case > 1:
                     {
-                        Svc.Chat.Print(new SeString(new List<Payload>
-                    {
-                        new TextPayload(
-                            $"Found {matches.Count} entries for search '{search}'. Showing the first 5:")
-                    }));
+                        Svc.Chat.Print(ReadOnlySeString.Format($"Found {matches.Count} entries for search '{search}'. Showing the first 5:"));
 
                         foreach (var match in matches.Take(5))
                         {
-                            Svc.Chat.Print(new SeString(new List<Payload>
-                            {
-                                new TextPayload($"[LazyLoot Item Test] :: ID {match.RowId} :: "),
-                                new UIForegroundPayload((ushort)(0x223 + match.Rarity * 2)),
-                                new UIGlowPayload((ushort)(0x224 + match.Rarity * 2)),
-                                new ItemPayload(match.RowId, true),
-                                new TextPayload(match.Name.ExtractText()),
-                                RawPayload.LinkTerminator,
-                                new UIForegroundPayload(0),
-                                new UIGlowPayload(0),
-                            })
-                            );
+                            using var builder = new RentedSeStringBuilder();
+
+                            var testMessage = builder
+                                .Append($"[LazyLoot Item Test] :: ID {match.RowId} :: ")
+                                .PushColorType((ushort)(0x223 + match.Rarity * 2))
+                                .PushEdgeColorType((ushort)(0x224 + match.Rarity * 2))
+                                    .PushItemLink(ItemUtil.GetBaseId(match.RowId).ItemId, ItemKind.Hq)
+                                .PopEdgeColorType()
+                                .PopColorType().ToReadOnlySeString();
+
+                            Svc.Chat.Print(testMessage);
                         }
 
                         return;
@@ -518,21 +512,20 @@ public class LazyLoot : IDalamudPlugin, IDisposable
             _ => 0
         };
 
-        Svc.Chat.Print(new SeString(new List<Payload>
-            {
-                new TextPayload($"[LazyLoot Item Test] :: ID {itemId} :: "),
-                new UIForegroundPayload((ushort)(0x223 + item.Rarity * 2)),
-                new UIGlowPayload((ushort)(0x224 + item.Rarity * 2)),
-                new ItemPayload(item.RowId, true),
-                new TextPayload(item.Name.ExtractText()),
-                RawPayload.LinkTerminator,
-                new UIForegroundPayload(0),
-                new UIGlowPayload(0),
-                new TextPayload(" :: "),
-                new UIForegroundPayload(decisionColor),
-                new TextPayload($"{decisionText}"),
-                new UIForegroundPayload(0),
-            })
-        );
+        using var rssb = new RentedSeStringBuilder();
+
+        var message = rssb
+            .Append($"[LazyLoot Item Test] :: ID {itemId} :: ")
+            .PushColorType((ushort)(0x223 + item.Rarity * 2))
+            .PushEdgeColorType((ushort)(0x224 + item.Rarity * 2))
+                .PushItemLink(ItemUtil.GetBaseId(item.RowId).ItemId, ItemKind.Hq)
+            .PopEdgeColorType()
+            .PopColorType()
+            .Append(" :: ")
+            .PushColorType(decisionColor)
+                .Append(decisionText)
+            .PopColorType().ToReadOnlySeString();
+
+        Svc.Chat.Print(message);
     }
 }
